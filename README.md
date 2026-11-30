@@ -121,6 +121,27 @@ docker compose down            # detiene los contenedores sin borrar los datos
 
 La página queda en `http://localhost:4173` y la API en `http://localhost:3000`. Al arrancar, el backend aplica las migraciones y crea el administrador inicial. La base de datos, las fotos y los documentos se guardan en volúmenes, así que no se pierden al detener los contenedores; `docker compose down -v` sí los borra.
 
+En un servidor, los puertos y las direcciones se cambian con un archivo `.env` en la raíz del repositorio, que no se versiona. Por ejemplo, para el servidor de la universidad, donde el puerto externo 1662 llega al 80 y el 1663 al 443:
+
+```
+DB_PASSWORD=claveSoloLetrasYNumeros
+PUERTO_BACKEND=80
+PUERTO_FRONTEND=443
+VITE_API_URL=http://IP_DEL_SERVIDOR:1662
+FRONTEND_URL=http://IP_DEL_SERVIDOR:1663
+```
+
+| Variable | Por defecto | Descripción |
+|---|---|---|
+| `DB_PASSWORD` | `postgres` | Clave del PostgreSQL del contenedor; se fija la primera vez que se crea el volumen |
+| `PUERTO_BACKEND` | `3000` | Puerto del servidor donde se publica la API |
+| `PUERTO_FRONTEND` | `4173` | Puerto del servidor donde se publica la página |
+| `PUERTO_DB` | `5433` | Puerto del servidor donde se publica la base de datos |
+| `VITE_API_URL` | `http://localhost:3000` | Dirección de la API que usa la página; si cambia, hay que reconstruir con `--build` |
+| `FRONTEND_URL` | `http://localhost:4173` | Dirección de la página, permitida por CORS y usada en los correos |
+
+Los contenedores se reinician solos si el servidor se reinicia (`restart: unless-stopped`).
+
 ## Pruebas
 
 ### Unitarias y de integración (backend)

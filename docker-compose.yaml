@@ -1,12 +1,13 @@
 services:
   db:
     image: postgres:16-alpine
+    restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-postgres}
       POSTGRES_DB: parroquia
     ports:
-      - "5433:5432"
+      - "${PUERTO_DB:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -18,17 +19,18 @@ services:
   backend:
     build:
       context: ./backend
+    restart: unless-stopped
     env_file:
       - ./backend/.env
     environment:
-      DATABASE_URL: postgresql://postgres:postgres@db:5432/parroquia
+      DATABASE_URL: postgresql://postgres:${DB_PASSWORD:-postgres}@db:5432/parroquia
       PORT: "3000"
-      FRONTEND_URL: http://localhost:4173
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4173}
     depends_on:
       db:
         condition: service_healthy
     ports:
-      - "3000:3000"
+      - "${PUERTO_BACKEND:-3000}:3000"
     volumes:
       - uploads:/app/uploads
       - documentos:/app/documentos
@@ -37,9 +39,10 @@ services:
     build:
       context: ./frontend
       args:
-        VITE_API_URL: http://localhost:3000
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000}
+    restart: unless-stopped
     ports:
-      - "4173:4173"
+      - "${PUERTO_FRONTEND:-4173}:4173"
 
 volumes:
   postgres_data:
