@@ -19,7 +19,7 @@ import {
 import type { UnidadMedida } from "../constants/inventario";
 import { useCarga } from "../hooks/useCarga";
 import { useToast } from "../context/toast";
-import { formatearCantidad, formatearFechaCorta, pasoCantidad, textoDiasParaVencer } from "../utils/inventario";
+import { formatearCantidad, formatearFechaCorta, textoDiasParaVencer } from "../utils/inventario";
 import ConfirmarAccion from "./ConfirmarAccion";
 
 const SIN_INSUMOS: Insumo[] = [];
@@ -142,8 +142,8 @@ export default function InventarioInsumos() {
       return;
     }
     const minimo = Number(stockMinimo);
-    if (!Number.isFinite(minimo) || minimo < 0) {
-      setError("El stock mínimo debe ser un número igual o mayor que cero");
+    if (!Number.isInteger(minimo) || minimo < 0) {
+      setError("El stock mínimo debe ser un número entero igual o mayor que cero");
       return;
     }
 
@@ -239,7 +239,7 @@ export default function InventarioInsumos() {
           type="number"
           min={0}
           max={MAX_CANTIDAD_INVENTARIO}
-          step={pasoCantidad(unidad)}
+          step={1}
           value={stockMinimo}
           onChange={(e) => setStockMinimo(e.target.value)}
         />
