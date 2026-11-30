@@ -1,4 +1,4 @@
-import { SIMBOLO_UNIDAD, UNIDADES_ENTERAS } from "../constants/inventario";
+import { SIMBOLO_UNIDAD } from "../constants/inventario";
 import type { UnidadMedida } from "../constants/inventario";
 
 const FORMATO_NUMERO = new Intl.NumberFormat("es-CL", { maximumFractionDigits: 2 });
@@ -24,10 +24,6 @@ export function formatearFechaMovimiento(fecha: string) {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-export function pasoCantidad(unidad: UnidadMedida) {
-  return UNIDADES_ENTERAS.includes(unidad) ? "1" : "0.01";
 }
 
 export function redondearCantidad(valor: number) {

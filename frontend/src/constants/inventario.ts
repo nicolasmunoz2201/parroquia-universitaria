@@ -35,8 +35,6 @@ export const SIMBOLO_UNIDAD: Record<UnidadMedida, string> = {
   PAQUETE: "paq.",
 };
 
-export const UNIDADES_ENTERAS: UnidadMedida[] = ["UNIDAD", "PAQUETE"];
-
 export const ETIQUETAS_MOTIVO: Record<MotivoMovimiento, string> = {
   DONACION: "Donación",
   COMPRA: "Compra",
