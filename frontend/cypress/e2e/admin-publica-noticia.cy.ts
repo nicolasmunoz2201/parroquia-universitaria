@@ -38,7 +38,7 @@ describe("Flujo E2E: el administrador publica una noticia con foto", () => {
     });
   });
 
-  it("inicia sesión, publica con una foto, la ve en Inicio y luego la elimina", () => {
+  it("inicia sesión, publica con una foto, la ve en Inicio, le cambia la foto y luego la elimina", () => {
     cy.env(["ADMIN_EMAIL", "ADMIN_PASSWORD"]).then(({ ADMIN_EMAIL, ADMIN_PASSWORD }) => {
       cy.visit("/");
       cy.irA("Iniciar sesión");
@@ -67,6 +67,16 @@ describe("Flujo E2E: el administrador publica una noticia con foto", () => {
     });
 
     cy.irA("Publicaciones", "gestion");
+    cy.contains("li", TITULO).contains("button", "Editar").click();
+    cy.contains("Foto actual 1").should("be.visible");
+    cy.get('button[aria-label="Quitar foto actual 1"]').click();
+    cy.contains("Foto actual 1").should("not.exist");
+    cy.get("#imagen").selectFile("cypress/fixtures/foto-prueba.png", { force: true });
+    cy.contains("foto-prueba.png").should("be.visible");
+    cy.contains("button", "Guardar cambios").click();
+    cy.get("dialog[open]").contains("button", "Guardar").click();
+    cy.contains("Publicacion actualizada con exito").should("be.visible");
+
     cy.contains("li", TITULO).contains("button", "Eliminar").click();
     cy.get("dialog[open]").contains("button", "Eliminar").click();
     cy.contains("Publicacion eliminada con exito").should("be.visible");

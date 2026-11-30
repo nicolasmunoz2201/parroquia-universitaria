@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import type { ChangeEvent, FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { FormEvent } from "react";
 import {
   crearPublicacion,
   actualizarPublicacion,
@@ -11,18 +11,9 @@ import { usePublicaciones } from "../hooks/usePublicaciones";
 import { useOrganismos } from "../hooks/useOrganismos";
 import { useToast } from "../context/toast";
 import ConfirmarAccion from "./ConfirmarAccion";
-import {
-  BYTES_POR_MB,
-  MAX_FOTOS_POR_PUBLICACION,
-  MAX_TAMANO_FOTO_MB,
-  TIPOS_FOTO,
-} from "../constants/archivos";
-
-
-interface ImagenSeleccionada {
-  archivo: File;
-  vistaPrevia: string;
-}
+import SelectorFotos from "./SelectorFotos";
+import type { FotoActual, FotoNueva } from "./SelectorFotos";
+import { MAX_FOTOS_POR_PUBLICACION } from "../constants/archivos";
 
 interface Props {
   usuario: Usuario;
@@ -43,60 +34,29 @@ export default function DashboardPublicaciones({ usuario }: Props) {
   const [titulo, setTitulo] = useState("");
   const [contenido, setContenido] = useState("");
   const [organismoId, setOrganismoId] = useState(usuario.organismoId ?? "");
-  const [imagenes, setImagenes] = useState<ImagenSeleccionada[]>([]);
+  const [fotosActuales, setFotosActuales] = useState<FotoActual[]>([]);
+  const [fotosNuevas, setFotosNuevas] = useState<FotoNueva[]>([]);
   const [error, setError] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [errorEliminar, setErrorEliminar] = useState("");
   const [porEliminar, setPorEliminar] = useState<Publicacion | null>(null);
   const [confirmandoEnvio, setConfirmandoEnvio] = useState(false);
-  const inputImagenRef = useRef<HTMLInputElement>(null);
+  const fotosNuevasRef = useRef<FotoNueva[]>([]);
+
+  useEffect(() => {
+    fotosNuevasRef.current = fotosNuevas;
+  }, [fotosNuevas]);
+
+  useEffect(() => () => fotosNuevasRef.current.forEach((foto) => URL.revokeObjectURL(foto.vistaPrevia)), []);
 
   const publicacionesGestionables = publicaciones.filter(
     (pub) => esAdmin || pub.organismo.id === usuario.organismoId
   );
 
   function handleQuitarImagenes() {
-    imagenes.forEach((imagen) => URL.revokeObjectURL(imagen.vistaPrevia));
-    setImagenes([]);
-    if (inputImagenRef.current) {
-      inputImagenRef.current.value = "";
-    }
-  }
-
-  function handleQuitarImagen(indice: number) {
-    URL.revokeObjectURL(imagenes[indice].vistaPrevia);
-    setImagenes(imagenes.filter((_, i) => i !== indice));
-  }
-
-  function handleImagenesChange(e: ChangeEvent<HTMLInputElement>) {
-    const nuevosArchivos = Array.from(e.target.files ?? []);
-    e.target.value = "";
-
-    if (imagenes.length + nuevosArchivos.length > MAX_FOTOS_POR_PUBLICACION) {
-      setError(`Puedes subir hasta ${MAX_FOTOS_POR_PUBLICACION} fotos por publicacion`);
-      return;
-    }
-
-    const fotoNoPermitida = nuevosArchivos.find((archivo) => !TIPOS_FOTO.includes(archivo.type));
-    if (fotoNoPermitida) {
-      setError(`"${fotoNoPermitida.name}" no es una foto JPG, PNG o WEBP`);
-      return;
-    }
-
-    const fotoPesada = nuevosArchivos.find(
-      (archivo) => archivo.size > MAX_TAMANO_FOTO_MB * BYTES_POR_MB
-    );
-    if (fotoPesada) {
-      setError(`"${fotoPesada.name}" pesa mas de ${MAX_TAMANO_FOTO_MB} MB`);
-      return;
-    }
-
-    setError("");
-    const nuevas = nuevosArchivos.map((archivo) => ({
-      archivo,
-      vistaPrevia: URL.createObjectURL(archivo),
-    }));
-    setImagenes([...imagenes, ...nuevas]);
+    fotosNuevas.forEach((foto) => URL.revokeObjectURL(foto.vistaPrevia));
+    setFotosNuevas([]);
+    setFotosActuales([]);
   }
 
   function handleEditar(pub: Publicacion) {
@@ -105,6 +65,7 @@ export default function DashboardPublicaciones({ usuario }: Props) {
     setContenido(pub.contenido);
     setOrganismoId(pub.organismo.id);
     handleQuitarImagenes();
+    setFotosActuales(pub.imagenes.map((url) => ({ id: url, url })));
     setError("");
   }
 
@@ -135,8 +96,10 @@ export default function DashboardPublicaciones({ usuario }: Props) {
     const formData = new FormData();
     formData.append("titulo", titulo);
     formData.append("contenido", contenido);
-    imagenes.forEach((imagen) => formData.append("imagenes", imagen.archivo));
-    if (!editando && organismoDestino) {
+    fotosNuevas.forEach((foto) => formData.append("imagenes", foto.archivo));
+    if (editando) {
+      formData.append("fotosConservar", JSON.stringify(fotosActuales.map((foto) => foto.id)));
+    } else if (organismoDestino) {
       formData.append("organismoId", organismoDestino);
     }
 
@@ -219,67 +182,21 @@ export default function DashboardPublicaciones({ usuario }: Props) {
             </>
           ))}
 
-        <label htmlFor="imagen">Fotos (maximo {MAX_FOTOS_POR_PUBLICACION})</label>
+        <label htmlFor="imagen">Fotos</label>
         {editando && (
           <p className="imagenes-actuales-hint">
-            {editando.imagenes.length > 0
-              ? `Esta publicacion ya tiene ${editando.imagenes.length} foto(s). Sube fotos nuevas para reemplazarlas, o deja esto vacio para conservar las actuales.`
-              : "Esta publicacion no tiene fotos todavia."}
+            Quita con la × las fotos que no quieras y agrega las nuevas. Se guarda exactamente lo que ves aquí.
           </p>
         )}
-        <input
+        <SelectorFotos
           id="imagen"
-          className="input-archivo-oculto"
-          ref={inputImagenRef}
-          type="file"
-          accept={TIPOS_FOTO.join(",")}
-          multiple
-          disabled={imagenes.length >= MAX_FOTOS_POR_PUBLICACION}
-          onChange={handleImagenesChange}
+          maximo={MAX_FOTOS_POR_PUBLICACION}
+          actuales={fotosActuales}
+          nuevas={fotosNuevas}
+          onQuitarActual={(id) => setFotosActuales(fotosActuales.filter((foto) => foto.id !== id))}
+          onCambiarNuevas={setFotosNuevas}
+          onError={setError}
         />
-        <label
-          htmlFor="imagen"
-          className={`selector-fotos ${imagenes.length >= MAX_FOTOS_POR_PUBLICACION ? "selector-fotos-lleno" : ""}`}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" strokeWidth="2" />
-            <circle cx="9" cy="10" r="1.6" fill="currentColor" />
-            <path d="M4 17l5-5 4 4 2.5-2.5L20 18" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-          </svg>
-          <span className="selector-fotos-texto">
-            {imagenes.length >= MAX_FOTOS_POR_PUBLICACION
-              ? "Llegaste al máximo de fotos"
-              : imagenes.length > 0
-                ? "Agregar más fotos"
-                : "Elegir fotos"}
-          </span>
-          <span className="selector-fotos-ayuda">
-            {imagenes.length} de {MAX_FOTOS_POR_PUBLICACION} fotos · JPG, PNG o WEBP · máximo {MAX_TAMANO_FOTO_MB} MB cada una
-          </span>
-        </label>
-
-        {imagenes.length > 0 && (
-          <>
-            <ul className="imagenes-preview">
-              {imagenes.map(({ archivo, vistaPrevia }, indice) => (
-                <li key={vistaPrevia}>
-                  <img src={vistaPrevia} alt={archivo.name} />
-                  <span>{archivo.name}</span>
-                  <button
-                    type="button"
-                    aria-label={`Quitar ${archivo.name}`}
-                    onClick={() => handleQuitarImagen(indice)}
-                  >
-                    ×
-                  </button>
-                </li>
-              ))}
-            </ul>
-            <button type="button" className="boton boton-peligro-borde boton-chico boton-quitar-imagen" onClick={handleQuitarImagenes}>
-              Quitar todas las fotos
-            </button>
-          </>
-        )}
 
         {error && <p className="login-error">{error}</p>}
 
@@ -325,7 +242,7 @@ export default function DashboardPublicaciones({ usuario }: Props) {
             editando
               ? `¿Guardar los cambios de "${titulo.trim()}"?`
               : `¿Publicar "${titulo.trim()}"${
-                  imagenes.length > 0 ? ` con ${imagenes.length} foto(s)` : " sin fotos"
+                  fotosNuevas.length > 0 ? ` con ${fotosNuevas.length} foto(s)` : " sin fotos"
                 }?`
           }
           textoConfirmar={editando ? "Guardar" : "Publicar"}
