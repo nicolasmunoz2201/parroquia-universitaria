@@ -1,7 +1,8 @@
 import { Request, Response } from "express";
 import * as memoriaService from "../services/memoria.service";
 import { leerTexto } from "../utils/validaciones";
-import { leerFechaHito, separarFotos } from "../utils/memoria";
+import { leerFechaHito } from "../utils/memoria";
+import { separarFotos } from "../utils/fotos";
 import { eliminarArchivos, eliminarFotosGuardadas, urlDeFoto } from "../middlewares/upload.middleware";
 import { MAX_FOTOS_POR_HITO } from "../constants/archivos";
 import {
