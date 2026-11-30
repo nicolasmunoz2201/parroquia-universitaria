@@ -69,6 +69,37 @@ describe("API de inventario del comedor - Prueba de Integración", () => {
     expect(response.statusCode).toBe(201);
   });
 
+  it("debe aceptar solo números enteros en un insumo de aseo", async () => {
+    const conDecimales = await como(tokenComedor).post("/api/inventario/insumos", {
+      nombre: `Cloro prueba ${SUFIJO}`,
+      categoria: "Aseo e higiene",
+      unidad: "LITRO",
+      stockMinimo: 2.5,
+    });
+    const insumo = await como(tokenComedor).post("/api/inventario/insumos", {
+      nombre: `Cloro prueba ${SUFIJO}`,
+      categoria: "Aseo e higiene",
+      unidad: "LITRO",
+      stockMinimo: 2,
+    });
+    insumosCreados.push(insumo.body.id);
+    const entradaConDecimales = await como(tokenComedor).post("/api/inventario/movimientos/entrada", {
+      insumoId: insumo.body.id,
+      cantidad: 1.5,
+      motivo: "COMPRA",
+    });
+    const entrada = await como(tokenComedor).post("/api/inventario/movimientos/entrada", {
+      insumoId: insumo.body.id,
+      cantidad: 3,
+      motivo: "COMPRA",
+    });
+
+    expect(conDecimales.statusCode).toBe(400);
+    expect(insumo.statusCode).toBe(201);
+    expect(entradaConDecimales.statusCode).toBe(400);
+    expect(entrada.statusCode).toBe(201);
+  });
+
   it("debe rechazar con status 409 un insumo con un nombre repetido", async () => {
     const response = await como(tokenComedor).post("/api/inventario/insumos", {
       nombre: `ARROZ PRUEBA ${SUFIJO}`,
@@ -89,7 +120,7 @@ describe("API de inventario del comedor - Prueba de Integración", () => {
     });
     const pronto = await como(tokenComedor).post("/api/inventario/movimientos/entrada", {
       insumoId: arrozId,
-      cantidad: 3,
+      cantidad: 4,
       motivo: "DONACION",
       donante: DONANTE,
       fechaVencimiento: enDias(5),
@@ -120,7 +151,7 @@ describe("API de inventario del comedor - Prueba de Integración", () => {
     const lotes = await prisma.lote.findMany({ where: { insumoId: arrozId }, orderBy: { fechaVencimiento: "asc" } });
 
     expect(response.statusCode).toBe(201);
-    expect(lotes.map((lote) => lote.cantidadDisponible)).toEqual([1, 8]);
+    expect(lotes.map((lote) => lote.cantidadDisponible)).toEqual([2, 8]);
   });
 
   it("debe rechazar con status 409 una salida mayor que el stock", async () => {
@@ -131,7 +162,7 @@ describe("API de inventario del comedor - Prueba de Integración", () => {
     });
 
     expect(response.statusCode).toBe(409);
-    expect(response.body.message).toBe("No hay stock suficiente: quedan 9 kg");
+    expect(response.body.message).toBe("No hay stock suficiente: quedan 10 kg");
   });
 
   it("debe exigir una observación cuando la salida es por merma", async () => {
@@ -147,12 +178,12 @@ describe("API de inventario del comedor - Prueba de Integración", () => {
   it("debe ajustar el stock con un conteo físico", async () => {
     const response = await como(tokenComedor).post("/api/inventario/movimientos/conteo", {
       insumoId: arrozId,
-      cantidadReal: 8.5,
+      cantidadReal: 9,
       observacion: "Conteo semanal",
     });
 
     expect(response.statusCode).toBe(201);
-    expect(response.body).toMatchObject({ tipo: "SALIDA", motivo: "CONTEO_FISICO", cantidad: 0.5 });
+    expect(response.body).toMatchObject({ tipo: "SALIDA", motivo: "CONTEO_FISICO", cantidad: 1 });
   });
 
   it("debe mostrar el stock calculado y las alertas de bajo mínimo y vencimiento", async () => {
@@ -160,7 +191,7 @@ describe("API de inventario del comedor - Prueba de Integración", () => {
     const alertas = await como(tokenComedor).get("/api/inventario/alertas");
     const arroz = insumos.body.find((insumo: { id: string }) => insumo.id === arrozId);
 
-    expect(arroz).toMatchObject({ stock: 8.5, estado: "BAJO_MINIMO", tieneMovimientos: true });
+    expect(arroz).toMatchObject({ stock: 9, estado: "BAJO_MINIMO", tieneMovimientos: true });
     expect(alertas.body.bajoMinimo.some((insumo: { id: string }) => insumo.id === arrozId)).toBe(true);
     expect(alertas.body.porVencer.some((lote: { insumoId: string }) => lote.insumoId === arrozId)).toBe(true);
   });

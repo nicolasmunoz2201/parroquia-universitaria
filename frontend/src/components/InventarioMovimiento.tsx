@@ -21,7 +21,7 @@ import type { MotivoMovimiento, TipoRegistro } from "../constants/inventario";
 import { useCarga } from "../hooks/useCarga";
 import { useToast } from "../context/toast";
 import { hoyParaInput } from "../utils/fechas";
-import { formatearCantidad, pasoCantidad, redondearCantidad } from "../utils/inventario";
+import { formatearCantidad, redondearCantidad } from "../utils/inventario";
 import ConfirmarAccion from "./ConfirmarAccion";
 
 const SIN_INSUMOS: Insumo[] = [];
@@ -55,7 +55,7 @@ export default function InventarioMovimiento() {
   const activos = insumos.filter((insumo) => insumo.activo);
   const insumo = activos.find((item) => item.id === insumoId);
   const valor = Number(cantidad);
-  const cantidadValida = cantidad !== "" && Number.isFinite(valor) && (tipo === "CONTEO" ? valor >= 0 : valor > 0);
+  const cantidadValida = cantidad !== "" && Number.isInteger(valor) && (tipo === "CONTEO" ? valor >= 0 : valor > 0);
   const stockResultante =
     insumo && cantidadValida
       ? tipo === "ENTRADA"
@@ -95,6 +95,10 @@ export default function InventarioMovimiento() {
     setError("");
     if (!insumo) {
       setError("Selecciona un insumo");
+      return;
+    }
+    if (cantidad !== "" && !Number.isInteger(valor)) {
+      setError("Usa solo números enteros, sin decimales");
       return;
     }
     if (!cantidadValida) {
@@ -199,9 +203,9 @@ export default function InventarioMovimiento() {
             <input
               id="cantidadMovimiento"
               type="number"
-              min={tipo === "CONTEO" ? 0 : 0.01}
+              min={tipo === "CONTEO" ? 0 : 1}
               max={MAX_CANTIDAD_INVENTARIO}
-              step={insumo ? pasoCantidad(insumo.unidad) : "0.01"}
+              step={1}
               value={cantidad}
               onChange={(e) => setCantidad(e.target.value)}
               required

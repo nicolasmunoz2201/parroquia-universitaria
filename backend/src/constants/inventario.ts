@@ -21,8 +21,6 @@ export const MOTIVOS_SALIDA: MotivoMovimiento[] = [
   MotivoMovimiento.VENCIMIENTO,
 ];
 
-export const UNIDADES_ENTERAS: UnidadMedida[] = [UnidadMedida.UNIDAD, UnidadMedida.PAQUETE];
-
 export const ETIQUETAS_UNIDAD: Record<UnidadMedida, string> = {
   KILOGRAMO: "kg",
   LITRO: "L",

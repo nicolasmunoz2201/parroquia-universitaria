@@ -11,7 +11,6 @@ import {
   MAX_CANTIDAD_INVENTARIO,
   MOTIVOS_ENTRADA,
   MOTIVOS_SALIDA,
-  UNIDADES_ENTERAS,
 } from "../constants/inventario";
 
 const UNIDADES = Object.values(UnidadMedida);
@@ -38,22 +37,19 @@ function leerFecha(valor: unknown) {
   return Number.isNaN(fecha.getTime()) ? null : fecha;
 }
 
-function problemaConCantidad(valor: unknown, unidad: UnidadMedida, permitirCero: boolean) {
+function problemaConCantidad(valor: unknown, permitirCero: boolean) {
   const cantidad = typeof valor === "string" ? Number(valor) : valor;
   if (typeof cantidad !== "number" || !Number.isFinite(cantidad)) {
     return "Ingresa una cantidad válida";
+  }
+  if (!Number.isInteger(cantidad)) {
+    return "Usa solo números enteros, sin decimales";
   }
   if (permitirCero ? cantidad < 0 : cantidad <= 0) {
     return permitirCero ? "La cantidad no puede ser negativa" : "La cantidad debe ser mayor que cero";
   }
   if (cantidad > MAX_CANTIDAD_INVENTARIO) {
     return `La cantidad no puede superar ${MAX_CANTIDAD_INVENTARIO}`;
-  }
-  if (UNIDADES_ENTERAS.includes(unidad) && !Number.isInteger(cantidad)) {
-    return "Este insumo se cuenta en números enteros";
-  }
-  if (Math.round(cantidad * 100) !== cantidad * 100) {
-    return "Usa como máximo dos decimales";
   }
   return null;
 }
@@ -80,7 +76,7 @@ function leerDatosInsumo(body: Request["body"]) {
   if (nombre.length > LARGO_MAXIMO_NOMBRE_INSUMO) return { error: "El nombre es demasiado largo" };
   if (!CATEGORIAS_INSUMO.includes(categoria)) return { error: "Selecciona una categoría válida" };
   if (!esUnidad(unidad)) return { error: "Selecciona una unidad de medida válida" };
-  const problema = problemaConCantidad(stockMinimo, unidad, true);
+  const problema = problemaConCantidad(stockMinimo, true);
   if (problema) return { error: `Stock mínimo: ${problema.toLowerCase()}` };
 
   return { datos: { nombre, categoria: categoria as string, unidad, stockMinimo: Number(stockMinimo) } };
@@ -186,7 +182,7 @@ export async function registrarEntrada(req: Request, res: Response) {
     res.status(400).json({ message: "El motivo de una entrada debe ser donación o compra" });
     return;
   }
-  const problema = problemaConCantidad(req.body?.cantidad, insumo.unidad, false);
+  const problema = problemaConCantidad(req.body?.cantidad, false);
   if (problema) {
     res.status(400).json({ message: problema });
     return;
@@ -237,7 +233,7 @@ export async function registrarSalida(req: Request, res: Response) {
     res.status(400).json({ message: "El motivo de una salida debe ser consumo, merma o vencimiento" });
     return;
   }
-  const problema = problemaConCantidad(req.body?.cantidad, insumo.unidad, false);
+  const problema = problemaConCantidad(req.body?.cantidad, false);
   if (problema) {
     res.status(400).json({ message: problema });
     return;
@@ -266,7 +262,7 @@ export async function registrarConteo(req: Request, res: Response) {
   if (!base) return;
   const { insumo, observacion } = base;
 
-  const problema = problemaConCantidad(req.body?.cantidadReal, insumo.unidad, true);
+  const problema = problemaConCantidad(req.body?.cantidadReal, true);
   if (problema) {
     res.status(400).json({ message: problema });
     return;
