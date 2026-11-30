@@ -2,6 +2,8 @@ import { Request, Response } from "express";
 import * as publicacionService from "../services/publicacion.service";
 import * as organismoService from "../services/organismo.service";
 import { eliminarArchivos, eliminarFotosGuardadas, urlDeFoto } from "../middlewares/upload.middleware";
+import { separarFotos } from "../utils/fotos";
+import { MAX_FOTOS_POR_PUBLICACION } from "../constants/archivos";
 
 function puedeGestionarOrganismo(usuario: Request["usuario"], organismoId: string) {
   return usuario?.rol === "ADMINISTRADOR" || usuario?.organismoId === organismoId;
@@ -72,17 +74,28 @@ export async function actualizar(req: Request, res: Response) {
     return;
   }
 
+  const separacion = separarFotos(existente.imagenes, req.body?.fotosConservar);
+  if ("error" in separacion) {
+    eliminarArchivos(archivos);
+    res.status(400).json({ message: separacion.error });
+    return;
+  }
+  const imagenes = [...separacion.idsConservar, ...archivos.map(urlDeFoto)];
+  if (imagenes.length > MAX_FOTOS_POR_PUBLICACION) {
+    eliminarArchivos(archivos);
+    res.status(400).json({ message: `Una publicacion puede tener hasta ${MAX_FOTOS_POR_PUBLICACION} fotos` });
+    return;
+  }
+
   const { titulo, contenido } = req.body;
   try {
     const publicacion = await publicacionService.actualizarPublicacion(req.params.id as string, {
       ...(titulo ? { titulo } : {}),
       ...(contenido ? { contenido } : {}),
-      ...(archivos.length > 0 ? { imagenes: archivos.map(urlDeFoto) } : {}),
+      imagenes,
     });
 
-    if (archivos.length > 0) {
-      eliminarFotosGuardadas(existente.imagenes);
-    }
+    eliminarFotosGuardadas(separacion.idsQuitar);
 
     res.json(publicacion);
   } catch (error) {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { leerFechaHito, separarFotos } from "../../utils/memoria";
+import { leerFechaHito } from "../../utils/memoria";
+import { separarFotos } from "../../utils/fotos";
 
 const AHORA = new Date("2026-11-22T15:00:00Z");
 

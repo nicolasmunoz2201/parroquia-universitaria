@@ -74,11 +74,6 @@
   background: var(--surface);
 }
 
-.boton-quitar-imagen {
-  align-self: flex-start;
-  margin-top: 10px;
-}
-
 .imagenes-preview {
   list-style: none;
   margin: 12px 0 0;
